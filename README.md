@@ -25,7 +25,7 @@ node src/cli.js wallet <solana-wallet-address>
 Requirements: Node 18+. No dependencies, no build step, no install.
 
 ```bash
-npm test   # 24 tests, all offline except the live smoke path (see below)
+npm test   # 77 tests, all offline except the live smoke path (see below)
 ```
 
 ## Setup
@@ -107,8 +107,9 @@ Computed by Sentinel from public data — it is **not** a CoinGecko field and
 
 ## Screenshots
 
-Real runs against the live API, 8 Dec 2026 (keyless tier — the onchain
-signals unlock with the Analyst key).
+Real runs against the live API, 12 Dec 2026, with the Analyst key — the
+onchain signals (mint/freeze authority, holder concentration, pool
+liquidity) are filled in, and every number cites its API call.
 
 ![Diligence memo for Wrapped SOL](demo/diligence-wsol.png)
 ![Diligence memo for USDC](demo/diligence-usdc.png)
@@ -116,7 +117,7 @@ signals unlock with the Analyst key).
 
 ## Demo video
 
-3-minute walkthrough: [video link — to be added after recording].
+2-minute walkthrough of real runs: https://www.youtube.com/watch?v=eKqEacHlqvw
 
 ## Attribution
 

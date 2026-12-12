@@ -7,7 +7,7 @@ function base(over = {}) {
   return {
     token: { address: "So11111111111111111111111111111111111111112", name: "Wrapped SOL", symbol: "SOL" },
     price: { usd: 150.25, change24h: 4.5, volume24h: 1_000_000, marketCapUsd: 75_000_000, callId: "c1" },
-    info: { gtScore: 85, holders: 1_000_000, mintAuthority: null, freezeAuthority: null, callId: "c2" },
+    info: { gtScore: 85, holders: 1_000_000, mintAuthority: { state: "renounced", address: null }, freezeAuthority: { state: "renounced", address: null }, callId: "c2" },
     pools: { top: [{ address: "pool1", name: "SOL/USDC", liquidityUsd: 5_000_000, volume24h: 2_000_000 }], callId: "c3" },
     holders: { top10Share: 0.2, callId: "c4" },
     history: { points: [[1796000000000, 140], [1796086400000, 155], [1796172800000, 150.25]], callId: "c5" },
@@ -34,7 +34,7 @@ test("diligence memo cites call ids and carries attribution + disclaimer", () =>
   assert.match(md, /## Sources/);
 });
 
-test("diligence memo writes 'not available' for missing data, never invents", () => {
+test("diligence memo reports missing data and unchecked news", () => {
   const d = base({
     price: { usd: null, change24h: null, volume24h: null, marketCapUsd: null, callId: "c1" },
     holders: { unavailable: "top holders not available (HTTP 403)" },
@@ -44,7 +44,7 @@ test("diligence memo writes 'not available' for missing data, never invents", ()
   });
   const md = renderDiligenceMemo(d);
   assert.match(md, /n\/a/);
-  assert.match(md, /not available/);
+  assert.match(md, /headlines could not be checked/);
   assert.doesNotMatch(md, /undefined/);
   assert.doesNotMatch(md, /NaN/);
 });
@@ -85,5 +85,5 @@ test("wallet memo flags single-token concentration above 50%", () => {
     generatedAt: "2026-12-08T08:00:00.000Z",
   });
   assert.match(md, /Concentration flag/);
-  assert.match(md, /90% of this wallet/);
+  assert.match(md, /90\.0% of this wallet/);
 });

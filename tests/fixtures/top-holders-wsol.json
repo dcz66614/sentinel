@@ -1,0 +1,92 @@
+{
+ "data": {
+  "id": "solana_So11111111111111111111111111111111111111112",
+  "type": "top_holder",
+  "attributes": {
+   "last_updated_at": "2026-12-12T11:24:50.408Z",
+   "holders": [
+    {
+     "rank": 1,
+     "address": "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1",
+     "label": "LP",
+     "amount": "4220623.157637581",
+     "percentage": "30.0895",
+     "value": "244842692.4"
+    },
+    {
+     "rank": 2,
+     "address": "AVzP2GeRmqGphJsMxWoqjpUifPpCret7LqWhD8NWQK49",
+     "label": null,
+     "amount": "1246887.127755422",
+     "percentage": "8.8893",
+     "value": "72333205.33"
+    },
+    {
+     "rank": 3,
+     "address": "9DrvZvyWh1HuAoZxvYWMvkf2XCzryCpGgHqrMjyDWpmo",
+     "label": null,
+     "amount": "511815.917359905",
+     "percentage": "3.6488",
+     "value": "29690968.02"
+    },
+    {
+     "rank": 4,
+     "address": "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL",
+     "label": null,
+     "amount": "507062.943164643",
+     "percentage": "3.6149",
+     "value": "29415243.1"
+    },
+    {
+     "rank": 5,
+     "address": "GugU1tP7doLeTw9hQP51xRJyS8Da1fWxuiy2rVrnMD2m",
+     "label": null,
+     "amount": "474539.43412151",
+     "percentage": "3.3831",
+     "value": "27528520.87"
+    },
+    {
+     "rank": 6,
+     "address": "7s1da8DduuBFqGra5bJBjpnvL5E9mGzCuMk1Qkh4or2Z",
+     "label": null,
+     "amount": "397490.194710289",
+     "percentage": "2.8338",
+     "value": "23058815.21"
+    },
+    {
+     "rank": 7,
+     "address": "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC",
+     "label": null,
+     "amount": "283800.521326916",
+     "percentage": "2.0233",
+     "value": "16463560.27"
+    },
+    {
+     "rank": 8,
+     "address": "8qbsG9r3iHAVe5bJWaLqfhEYV3PZi3zqyJBdcgKTndTe",
+     "label": null,
+     "amount": "275067.578269203",
+     "percentage": "1.961",
+     "value": "15956953.26"
+    },
+    {
+     "rank": 9,
+     "address": "FERjPVNEa7Udq8CEv68h6tPL46Tq7ieE49HrE2wea3XT",
+     "label": null,
+     "amount": "243473.490344821",
+     "percentage": "1.7358",
+     "value": "14124147.71"
+    },
+    {
+     "rank": 10,
+     "address": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+     "label": "LP",
+     "amount": "198331.375574646",
+     "percentage": "1.4139",
+     "value": "11505407.18"
+    }
+   ]
+  }
+ },
+ "_fixture_note": "Real CoinGecko pro response captured live 2026-12-12T11:41:03Z from GET /onchain/networks/solana/tokens/So11111111111111111111111111111111111111112/top_holders (HTTP 200). Values real, untrimmed."
+}

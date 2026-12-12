@@ -14,14 +14,14 @@
 // Signals a tier cannot provide are listed as "could not be checked" —
 // never invented. Every number cites the API call it came from.
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, writeSync, existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { CgClient } from "./coingecko.js";
 import { scoreRisk } from "./risk.js";
 import { renderDiligenceMemo, renderMoveMemo, renderWalletMemo } from "./memo.js";
 import { verifyTokenSupply, DEFAULT_RPC_URL } from "./solana.js";
-import { findNum, findStr, attrsList, parseContract, parseMarketChart, parseInfo, parsePools, parseTopHolders, parseNewsItems } from "./parse.js";
+import { parseContract, parseMarketChart, parseInfo, parsePools, parseTopHolders, parseNewsItems, parseWalletBalances } from "./parse.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
@@ -55,7 +55,11 @@ function makeClient(env) {
   });
 }
 
-async function collectDiligence(client, mint, { verifyOnchain, rpcUrl }) {
+export async function collectDiligence(client, mint, {
+  verifyOnchain = false,
+  rpcUrl = DEFAULT_RPC_URL,
+  rpcFetchImpl,
+} = {}) {
   const hasKey = Boolean(client.apiKey);
   const keyNote = "needs the CoinGecko Analyst key (onchain endpoints require an API key)";
 
@@ -103,22 +107,35 @@ async function collectDiligence(client, mint, { verifyOnchain, rpcUrl }) {
   let insights = null;
   if (hasKey) {
     const infoRes = await client.get(`/onchain/networks/solana/tokens/${mint}/info`, {}, { optional: true });
-    info = infoRes.data ? { ...parseInfo(infoRes.data), callId: infoRes.call.id } : { unavailable: `token info not available (HTTP ${infoRes.call.status})` };
+    info = infoRes.data != null
+      ? { ...parseInfo(infoRes.data), callId: infoRes.call.id }
+      : { unavailable: `token info not available (HTTP ${infoRes.call.status})`, callId: infoRes.call.id };
 
     const tokenRes = await client.get(`/onchain/networks/solana/tokens/${mint}`, { include: "top_pools" }, { optional: true });
-    pools = tokenRes.data ? { ...parsePools(tokenRes.data), callId: tokenRes.call.id } : null;
+    pools = { ...parsePools(tokenRes.data), callId: tokenRes.call.id };
 
     const holdersRes = await client.get(`/onchain/networks/solana/tokens/${mint}/top_holders`, {}, { optional: true });
-    holders = holdersRes.data
-      ? { ...parseTopHolders(holdersRes.data), callId: holdersRes.call.id }
-      : { unavailable: `top holders not available (HTTP ${holdersRes.call.status})` };
+    const parsedHolders = parseTopHolders(holdersRes.data);
+    if (parsedHolders) {
+      holders = { ...parsedHolders, callId: holdersRes.call.id };
+    } else if (info.holdersTop10Share != null) {
+      holders = { top10Share: info.holdersTop10Share, callId: info.callId };
+    } else if (holdersRes.call.status === 200) {
+      holders = { unavailable: "top holders not reported for this token", callId: holdersRes.call.id };
+    } else {
+      holders = { unavailable: `top holders not available (HTTP ${holdersRes.call.status})`, callId: holdersRes.call.id };
+    }
 
     const coinId = info.coinId || contract.id;
     if (coinId) {
       const newsRes = await client.get("/news", { coin_id: coinId, per_page: 5 }, { optional: true });
-      news = newsRes.data ? { items: parseNewsItems(newsRes.data), callId: newsRes.call.id } : { unavailable: `news not available (HTTP ${newsRes.call.status})` };
+      news = newsRes.data
+        ? { items: parseNewsItems(newsRes.data), callId: newsRes.call.id }
+        : { unavailable: `news not available (HTTP ${newsRes.call.status})`, callId: newsRes.call.id };
       const insRes = await client.get("/insights", { coin_id: coinId, per_page: 5 }, { optional: true });
-      insights = insRes.data ? { items: parseNewsItems(insRes.data), callId: insRes.call.id } : { unavailable: `insights not available (HTTP ${insRes.call.status})` };
+      insights = insRes.data
+        ? { items: parseNewsItems(insRes.data), callId: insRes.call.id }
+        : { unavailable: `insights not available (HTTP ${insRes.call.status})`, callId: insRes.call.id };
     }
   } else {
     info = { unavailable: keyNote };
@@ -130,17 +147,43 @@ async function collectDiligence(client, mint, { verifyOnchain, rpcUrl }) {
   const liquidityUsd = pools?.top?.[0]?.liquidityUsd ?? null;
 
   let onchain = null;
+  let rpcCall;
   if (verifyOnchain) {
-    const r = await verifyTokenSupply(rpcUrl, mint);
-    onchain = r.verified
-      ? { verified: true, supply: r.supply, decimals: r.decimals }
-      : { attempted: true, verified: false, error: r.error };
+    let rpc = null;
+    try {
+      rpc = new URL(rpcUrl).host;
+    } catch {
+      // The verifier reports the failed attempt even when the URL has no valid host.
+    }
+    const r = await verifyTokenSupply(mint, { rpcUrl, fetchImpl: rpcFetchImpl });
+    rpcCall = {
+      id: "r1", method: "POST", path: `getTokenSupply ${mint} via ${rpc || "host unavailable"}`,
+      status: r.status, ms: r.ms,
+    };
+    const impliedSupply = Number.isFinite(price.marketCapUsd) && Number.isFinite(price.usd) && price.usd > 0
+      ? price.marketCapUsd / price.usd
+      : null;
+    const supplyIsZero = r.supplyExact === "0";
+    const contradicted = impliedSupply > 0
+      || info?.holders > 0
+      || pools?.top?.some((p) => (p.liquidityUsd ?? 0) > 0);
+    const zeroCorroborated = impliedSupply === 0 && !contradicted;
+    if (!r.verified) {
+      onchain = { verified: false, error: r.error, rpc };
+    } else if (supplyIsZero && impliedSupply > 0) {
+      onchain = { verified: false, discrepancy: true, rpcSupply: 0, impliedSupply, nativeMint: mint === WRAPPED_SOL, rpc };
+    } else if (supplyIsZero && !zeroCorroborated) {
+      onchain = { verified: false, zeroUncorroborated: true, rpcSupply: 0, rpc };
+    } else {
+      onchain = { verified: true, supply: r.supply, supplyExact: r.supplyExact, decimals: r.decimals, rpc };
+    }
   }
 
   const risk = scoreRisk({
     mintAuthority: info.mintAuthority ?? null,
     freezeAuthority: info.freezeAuthority ?? null,
     top10Share: holders?.top10Share ?? null,
+    top10IncludesLp: holders?.includesLp ?? false,
     liquidityUsd,
     gtScore: info.gtScore ?? null,
     change24h: price.change24h,
@@ -148,7 +191,7 @@ async function collectDiligence(client, mint, { verifyOnchain, rpcUrl }) {
   if (!hasKey) {
     // Drop the generic "not available" lines scoreRisk added for the same
     // signals, so each missing signal appears once, with the key reason.
-    const covered = ["holder concentration", "liquidity", "pool liquidity"];
+    const covered = ["mint authority", "freeze authority", "holder concentration", "liquidity", "pool liquidity"];
     risk.unavailable = risk.unavailable.filter(
       (u) => !covered.some((b) => u.toLowerCase().startsWith(b)),
     );
@@ -158,13 +201,14 @@ async function collectDiligence(client, mint, { verifyOnchain, rpcUrl }) {
       "holder concentration (onchain top holders)",
       "pool liquidity (onchain token data)",
     ]) {
-      if (!risk.unavailable.includes(u)) risk.unavailable.push(`${u} — ${keyNote}`);
+      risk.unavailable.push(`${u} — ${keyNote}`);
     }
   }
 
   return {
     token: { address: mint, name: contract.name, symbol: contract.symbol },
     price, info, pools, holders, history, news, insights, onchain,
+    ...(rpcCall && { rpcCall }),
     risk, calls: client.calls,
     generatedAt: new Date().toISOString(),
     plan: client.plan,
@@ -200,12 +244,14 @@ async function main(argv) {
   const out = outIdx >= 0 ? rest[outIdx + 1] : null;
   const verifyOnchain = rest.includes("--verify-onchain");
   if (!cmd || !target || !["diligence", "move", "wallet"].includes(cmd)) {
-    process.stdout.write(usage() + "\n");
-    process.exit(2);
+    writeSync(process.stdout.fd, usage() + "\n");
+    process.exitCode = 2;
+    return;
   }
   if (!isAddress(target)) {
-    process.stderr.write(`error: "${target}" is not a valid Solana address (base58, 32-44 chars)\n`);
-    process.exit(2);
+    writeSync(process.stderr.fd, `error: "${target}" is not a valid Solana address (base58, 32-44 chars)\n`);
+    process.exitCode = 2;
+    return;
   }
   const env = loadEnv();
   const client = makeClient(env);
@@ -217,14 +263,11 @@ async function main(argv) {
         { optional: true },
       );
       let wallet;
-      if (data) {
-        const list = attrsList(data).map((h) => ({
-          name: findStr(h, ["name"]),
-          symbol: findStr(h, ["symbol"]),
-          valueUsd: findNum(h, ["value_usd", "value"]),
-          change24h: findNum(h, ["24h", "change"]),
-        })).filter((h) => typeof h.valueUsd === "number");
-        wallet = { address: target, holdings: list, callId: call.id };
+      const parsed = parseWalletBalances(data);
+      if (parsed) {
+        wallet = { address: target, holdings: parsed.holdings, callId: call.id };
+      } else if (data != null) {
+        wallet = { address: target, holdings: null, unavailable: "unrecognized wallet response — could not be checked" };
       } else {
         wallet = { address: target, holdings: null, unavailable: `HTTP ${call.status}` };
       }
@@ -247,8 +290,11 @@ async function main(argv) {
     }
   } catch (err) {
     process.stderr.write(`error: ${err.message}\n`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-main(process.argv.slice(2));
+if (process.argv[1] && existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  main(process.argv.slice(2));
+}

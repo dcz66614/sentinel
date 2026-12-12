@@ -1,0 +1,7 @@
+S1|You hear about a Solana token on X. Is it a real project, or a trap? Checking means opening five tabs and trusting your gut. Sentinel does the checking for you. One command, one memo, every number traced to its source.
+S2|Give it a mint address. Sentinel pulls live CoinGecko data: price, history, holders, liquidity, onchain safety signals, and writes a due-diligence memo. Wrapped SOL scores Watch, twenty out of a hundred. Its mint and freeze authorities are renounced. The one finding: the top ten addresses hold most of the supply.
+S3|Every number cites the API call it came from. The memo ends with a sources section: each call's path, status, and timing. And when the API cannot answer something, Sentinel says, could not be checked, instead of filling the gap.
+S4|Same tool, same rules, different token. USDC scores Avoid, sixty out of a hundred. Circle's mint and freeze authority are live, and the score treats that as a standing risk, even for a major stablecoin.
+S5|When a token moves, Sentinel explains why. Or it says plainly when no headline explains it, instead of guessing.
+S6|The score is not a vibe. Each point names its reason. A live mint authority: thirty points. A freeze authority: twenty. Concentration, thin liquidity, a weak trust score. The weights are in the README. Disagreeing with them is expected. The reasoning is shown either way.
+S7|Sentinel only reads. No signing, no transactions, no wallet connection. One command, one grounded memo. Built for Long Tail, with the CoinGecko API, on Solana.
